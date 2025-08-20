@@ -1,0 +1,99 @@
+import cv2
+import numpy as np
+import simpleaudio as sa
+import time
+import csv
+import os
+import uuid
+from datetime import datetime
+
+def play_alert():
+    wave_obj = sa.WaveObject.from_wave_file("alert.wav")
+    wave_obj.play()
+
+def save_frame(frame, movement_id):
+    folder = "captures"
+    os.makedirs(folder, exist_ok=True)
+    filename = f"{folder}/mvt_{movement_id}.jpg"
+    cv2.imwrite(filename, frame)
+    print(f"📸 Capture enregistrée : {filename}")
+
+def log_movement(movement_id, cam_name="Caméra 1", duration_sec=None, surface_px=None):
+    now = datetime.now()
+    timestamp = now.strftime("%Y-%m-%d %H:%M:%S")
+    filename = "mouvements.csv"
+    write_header = not os.path.exists(filename)
+
+    with open(filename, "a", newline="", encoding="utf-8") as csvfile:
+        writer = csv.writer(csvfile)
+        if write_header:
+            writer.writerow(["ID", "Horodatage", "Type d'événement", "Caméra", "Durée (sec)", "Surface détectée (px²)", "Capture"])
+        writer.writerow([movement_id, timestamp, "Mouvement détecté", cam_name, round(duration_sec, 2), surface_px, f"captures/mvt_{movement_id}.jpg"])
+
+    print(f"[{timestamp}] Mouvement enregistré ✅ ID = {movement_id} durée = {round(duration_sec, 2)}s")
+
+# Initialisation de la capture vidéo
+cap = cv2.VideoCapture(0)
+ret, frame1 = cap.read()
+ret, frame2 = cap.read()
+
+alert_active = False
+movement_timer = 0
+movement_start_time = None
+movement_id = None
+max_surface = 0
+
+while cap.isOpened():
+    diff = cv2.absdiff(frame1, frame2)
+    gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    _, thresh = cv2.threshold(blur, 20, 255, cv2.THRESH_BINARY)
+    dilated = cv2.dilate(thresh, None, iterations=3)
+    contours, _ = cv2.findContours(dilated, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+
+    movement_detected = False
+    current_surface = 0
+
+    for contour in contours:
+        area = cv2.contourArea(contour)
+        if area < 1000:
+            continue
+        movement_detected = True
+        current_surface = max(current_surface, int(area))
+        (x, y, w, h) = cv2.boundingRect(contour)
+        cv2.rectangle(frame1, (x, y), (x + w, y + h), (0, 255, 0), 2)
+
+    if movement_detected and not alert_active:
+        print("⚠️ Mouvement détecté → ALERTE")
+        play_alert()
+        movement_id = str(uuid.uuid4())[:8]  # ID unique court
+        movement_start_time = time.time()
+        max_surface = current_surface  # Initialiser avec la première surface détectée
+        alert_active = True
+        movement_timer = 0
+
+    elif movement_detected and alert_active:
+        max_surface = max(max_surface, current_surface)  # Mise à jour continue
+
+    elif not movement_detected and alert_active:
+        movement_timer += 1
+        if movement_timer > 30:
+            movement_duration = time.time() - movement_start_time
+            save_frame(frame1, movement_id)
+            log_movement(movement_id, cam_name="Caméra 1", duration_sec=movement_duration, surface_px=max_surface)
+            alert_active = False
+            movement_timer = 0
+            movement_start_time = None
+            movement_id = None
+            max_surface = 0
+            print("✅ Calme → Alerte réinitialisée")
+
+    cv2.imshow("Détection de mouvement", frame1)
+    frame1 = frame2
+    ret, frame2 = cap.read()
+
+    if cv2.waitKey(10) == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
