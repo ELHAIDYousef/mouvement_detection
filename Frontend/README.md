@@ -1,6 +1,6 @@
-# 🔐 Système de Détection de Mouvements avec Authentification
+# 🔐 Système de Détection de Mouvements avec Authentification & Contrôle de Sécurité
 
-Application complète de surveillance des mouvements avec authentification sécurisée.
+Application complète de surveillance des mouvements avec authentification sécurisée et contrôles de sécurité avancés.
 
 ## 🚀 Démarrage Rapide
 
@@ -38,6 +38,24 @@ Le frontend démarre sur `http://localhost:5173`
 - ✅ **Déconnexion** avec nettoyage de session
 - ✅ **Sessions persistantes** (Flask sessions + cookies)
 
+## 🛡️ **Contrôle de Sécurité**
+
+### **Nouvelles fonctionnalités :**
+- 🔘 **Toggle de sécurité** - Activer/désactiver la détection en un clic
+- 🏷️ **Badge de statut** - Vert (Actif) / Rouge (Inactif) en temps réel
+- ⏰ **Planning automatique** - Configuration des heures d'activation
+- 📅 **Affichage du planning** - "Planifié : 22:00 → 06:00"
+
+### **Interface de contrôle :**
+```
+┌─────────────────────────────────────────┐
+│ 🛡️ Mode Sécurité              [ACTIF]   │
+│ ──────────────────────────────────────  │
+│ ⚫ Activer surveillance    [Planning]   │
+│ 🕘 Planifié : 22:00 → 06:00            │
+└─────────────────────────────────────────┘
+```
+
 ## 📁 **Structure des Fichiers**
 
 ```
@@ -49,12 +67,17 @@ backend/
 
 frontend/
 ├── src/
-│   ├── contexts/auth-context.tsx      # Contexte d'authentification
+│   ├── contexts/auth-context.tsx          # Contexte d'authentification
 │   ├── components/
-│   │   ├── login-page.tsx             # Page de connexion
-│   │   ├── change-password.tsx        # Modal changement MDP
-│   │   └── protected-route.tsx        # Protection des routes
-│   └── App.tsx                        # Application principale
+│   │   ├── login-page.tsx                 # Page de connexion
+│   │   ├── change-password.tsx            # Modal changement MDP
+│   │   ├── protected-route.tsx            # Protection des routes
+│   │   ├── security-control.tsx           # Contrôle de sécurité
+│   │   └── schedule-modal.tsx             # Configuration du planning
+│   └── types/
+│       ├── movement.ts                    # Types des mouvements
+│       └── security.ts                    # Types de sécurité
+│   └── App.tsx                            # Application principale
 ```
 
 ## 🛡️ **Sécurité**
@@ -78,15 +101,21 @@ frontend/
 2. Accéder au frontend
 3. Se connecter avec `admin` / `admin123`
 
-### **2. Changer le mot de passe :**
-1. Cliquer sur "Changer le mot de passe" dans l'en-tête
-2. Entrer le mot de passe actuel
-3. Définir le nouveau mot de passe
+### **2. Contrôle de sécurité :**
+1. **Toggle principal** - Activer/désactiver la surveillance
+2. **Badge de statut** - Voir l'état en temps réel
+3. **Bouton "Planning"** - Configurer les heures automatiques
 
-### **3. Utilisation normale :**
+### **3. Configuration du planning :**
+1. Cliquer sur "Planning" dans le contrôle de sécurité
+2. **Activer le planning automatique**
+3. **Définir les heures** de début et fin (ex: 22:00 → 06:00)
+4. **Sauvegarder** - Le planning s'affiche sous le contrôle
+
+### **4. Utilisation normale :**
 - Toutes les fonctionnalités habituelles sont disponibles
-- Déconnexion avec le bouton rouge dans l'en-tête
-- Session automatiquement renouvelée
+- **Contrôle manuel** possible même avec planning activé
+- **Notifications** pour les changements de statut
 
 ## 📡 **API Endpoints**
 
@@ -95,6 +124,12 @@ frontend/
 - `POST /api/logout` - Déconnexion
 - `GET /api/status` - Statut de connexion
 - `POST /api/change-password` - Changement de mot de passe
+
+### **Contrôle de sécurité :**
+- `POST /api/security/enable` - Activer la détection
+- `POST /api/security/disable` - Désactiver la détection
+- `GET /api/security/status` - Statut de sécurité
+- `POST /api/security/schedule` - Configurer le planning
 
 ### **Données (protégées) :**
 - `GET /api/mouvements` - Liste des mouvements
@@ -107,24 +142,55 @@ frontend/
 - **Interface responsive** pour tous les appareils
 - **Notifications toast** pour les actions
 - **États de chargement** et gestion d'erreurs
+- **Badges visuels** pour le statut de sécurité
+- **Modal élégante** pour la configuration
 
 ## 🔄 **Workflow Complet**
 
 1. **Démarrage** → Page de connexion
 2. **Authentification** → Redirection vers dashboard
-3. **Utilisation** → Toutes fonctionnalités disponibles
-4. **Sécurité** → Session automatique + protection
-5. **Déconnexion** → Retour à la page de connexion
+3. **Contrôle de sécurité** → Toggle et configuration du planning
+4. **Surveillance** → Détection automatique selon les paramètres
+5. **Gestion** → Filtrage, export, notifications temps réel
+6. **Déconnexion** → Retour à la page de connexion
+
+## 💡 **Exemples d'utilisation**
+
+### **Surveillance nocturne automatique :**
+```
+Planning: 22:00 → 06:00
+- 22h00 : Sécurité activée automatiquement
+- 06h00 : Sécurité désactivée automatiquement
+- Manuel : Toujours possible de changer le statut
+```
+
+### **Contrôle d'accès bureau :**
+```
+Planning: 18:00 → 08:00
+- Surveillance active en dehors des heures de bureau
+- Badge vert = Surveillance active
+- Badge rouge = Mode désactivé
+```
 
 ---
 
 ## 🛠️ **Développement**
 
-L'authentification est **simple et extensible** :
+L'authentification et le contrôle de sécurité sont **simples et extensibles** :
 
 - **Un seul utilisateur** (configurable dans `users.json`)
 - **Pas de base de données** complexe nécessaire
 - **Code minimaliste** et facile à comprendre
+- **APIs REST simples** pour intégration
 - **Prêt pour la production** avec sécurité basique
 
-**Perfect pour débuter** avec l'authentification web ! 🎯
+**Perfect pour débuter** avec l'authentification et le contrôle de sécurité web ! 🎯
+
+## 🌐 **Demo en ligne**
+
+**Application déployée :** https://same-r8yyg4ulmfq-latest.netlify.app
+
+- Testez l'authentification avec `admin` / `admin123`
+- Explorez les contrôles de sécurité
+- Configurez un planning automatique
+- Visualisez les données de surveillance

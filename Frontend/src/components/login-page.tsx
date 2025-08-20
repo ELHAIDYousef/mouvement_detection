@@ -87,6 +87,14 @@ export function LoginPage() {
             </Button>
           </form>
 
+          {/* Informations par défaut */}
+          <div className="mt-6 p-3 bg-muted/50 rounded-lg">
+            <p className="text-xs text-muted-foreground text-center">
+              <strong>Identifiants par défaut :</strong><br />
+              Utilisateur : admin<br />
+              Mot de passe : admin123
+            </p>
+          </div>
         </div>
 
         {/* Footer */}

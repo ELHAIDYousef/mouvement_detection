@@ -5,7 +5,10 @@ import time
 import csv
 import os
 import uuid
+import requests
 from datetime import datetime
+
+BACKEND_URL = "http://127.0.0.1:5000/api/security/status"
 
 def play_alert():
     wave_obj = sa.WaveObject.from_wave_file("alert.wav")
@@ -32,7 +35,21 @@ def log_movement(movement_id, cam_name="Caméra 1", duration_sec=None, surface_p
 
     print(f"[{timestamp}] Mouvement enregistré ✅ ID = {movement_id} durée = {round(duration_sec, 2)}s")
 
-# Initialisation de la capture vidéo
+def is_security_enabled():
+    try:
+        res = requests.get(BACKEND_URL)
+        data = res.json()
+        if data.get("enabled"):
+            return True
+        if data.get("schedule_enabled"):
+            now = datetime.now().strftime("%H:%M")
+            if data["schedule_start"] <= now or now <= data["schedule_end"]:
+                return True
+        return False
+    except:
+        return False
+
+# Initialisation caméra
 cap = cv2.VideoCapture(0)
 ret, frame1 = cap.read()
 ret, frame2 = cap.read()
@@ -44,6 +61,15 @@ movement_id = None
 max_surface = 0
 
 while cap.isOpened():
+    if not is_security_enabled():
+        cv2.imshow("Mode Surveillance (désactivé)", frame1)
+        frame1 = frame2
+        ret, frame2 = cap.read()
+        if cv2.waitKey(10) == ord('q'):
+            break
+        continue
+
+    # --- Détection mouvements ---
     diff = cv2.absdiff(frame1, frame2)
     gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -66,14 +92,14 @@ while cap.isOpened():
     if movement_detected and not alert_active:
         print("⚠️ Mouvement détecté → ALERTE")
         play_alert()
-        movement_id = str(uuid.uuid4())[:8]  # ID unique court
+        movement_id = str(uuid.uuid4())[:8]
         movement_start_time = time.time()
-        max_surface = current_surface  # Initialiser avec la première surface détectée
+        max_surface = current_surface
         alert_active = True
         movement_timer = 0
 
     elif movement_detected and alert_active:
-        max_surface = max(max_surface, current_surface)  # Mise à jour continue
+        max_surface = max(max_surface, current_surface)
 
     elif not movement_detected and alert_active:
         movement_timer += 1

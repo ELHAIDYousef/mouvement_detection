@@ -14,10 +14,19 @@ CSV_FILE = "mouvements.csv"
 CAPTURES_DIR = "captures"
 USERS_FILE = "users.json"
 
-# Initialiser le fichier utilisateur s'il n'existe pas
+# -----------------------
+# Security Mode Variables
+# -----------------------
+security_mode = False
+schedule_enabled = False
+schedule_start = "22:00"  # default 10PM
+schedule_end = "06:00"    # default 6AM
+
+# -----------------------
+# Users Management
+# -----------------------
 def init_users_file():
     if not os.path.exists(USERS_FILE):
-        # Mot de passe par défaut : "admin123"
         default_password = hashlib.sha256("admin123".encode()).hexdigest()
         users = {
             "admin": {
@@ -29,7 +38,6 @@ def init_users_file():
             json.dump(users, f, indent=2)
         print("🔑 Fichier utilisateur créé avec login: admin, mot de passe: admin123")
 
-# Charger les utilisateurs
 def load_users():
     try:
         with open(USERS_FILE, 'r') as f:
@@ -37,13 +45,12 @@ def load_users():
     except FileNotFoundError:
         return {}
 
-# Sauvegarder les utilisateurs
 def save_users(users):
     with open(USERS_FILE, 'w') as f:
         json.dump(users, f, indent=2)
 
-# Décorateur pour protéger les routes
 def login_required(f):
+    from functools import wraps
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
@@ -51,7 +58,9 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-# Endpoint de connexion
+# -----------------------
+# Authentication Endpoints
+# -----------------------
 @app.route("/api/login", methods=["POST"])
 def login():
     data = request.get_json()
@@ -70,14 +79,12 @@ def login():
     else:
         return jsonify({'error': 'Invalid credentials'}), 401
 
-# Endpoint de déconnexion
 @app.route("/api/logout", methods=["POST"])
 @login_required
 def logout():
     session.pop('user_id', None)
     return jsonify({'message': 'Logout successful'}), 200
 
-# Endpoint pour vérifier le statut de connexion
 @app.route("/api/status", methods=["GET"])
 def status():
     if 'user_id' in session:
@@ -85,7 +92,6 @@ def status():
     else:
         return jsonify({'authenticated': False}), 200
 
-# Endpoint pour changer le mot de passe
 @app.route("/api/change-password", methods=["POST"])
 @login_required
 def change_password():
@@ -99,19 +105,19 @@ def change_password():
     users = load_users()
     username = session['user_id']
 
-    # Vérifier le mot de passe actuel
     current_hashed = hashlib.sha256(current_password.encode()).hexdigest()
     if users[username]['password'] != current_hashed:
         return jsonify({'error': 'Current password is incorrect'}), 400
 
-    # Mettre à jour le mot de passe
     new_hashed = hashlib.sha256(new_password.encode()).hexdigest()
     users[username]['password'] = new_hashed
     save_users(users)
 
     return jsonify({'message': 'Password changed successfully'}), 200
 
-# Endpoint pour lire les mouvements (protégé)
+# -----------------------
+# Movements API
+# -----------------------
 def read_mouvements():
     mouvements = []
     if not os.path.exists(CSV_FILE):
@@ -121,7 +127,10 @@ def read_mouvements():
         reader = csv.DictReader(f)
         for row in reader:
             mouvements.append(row)
+
+    mouvements.reverse()
     return mouvements
+
 
 @app.route("/api/mouvements", methods=["GET"])
 @login_required
@@ -129,11 +138,53 @@ def get_mouvements():
     data = read_mouvements()
     return jsonify(data)
 
-# Endpoint pour servir les images capturées (protégé)
 @app.route("/captures/<filename>")
 @login_required
 def get_capture(filename):
     return send_from_directory(CAPTURES_DIR, filename)
+
+# -----------------------
+# Security Mode API
+# -----------------------
+@app.route("/api/security/enable", methods=["POST"])
+@login_required
+def enable_security():
+    global security_mode
+    security_mode = True
+    return jsonify({"message": "Security mode enabled"}), 200
+
+@app.route("/api/security/disable", methods=["POST"])
+@login_required
+def disable_security():
+    global security_mode
+    security_mode = False
+    return jsonify({"message": "Security mode disabled"}), 200
+
+# 🚨 Rendue PUBLIQUE pour main.py
+@app.route("/api/security/status", methods=["GET"])
+def security_status():
+    global security_mode, schedule_enabled, schedule_start, schedule_end
+    return jsonify({
+        "enabled": security_mode,
+        "schedule_enabled": schedule_enabled,
+        "schedule_start": schedule_start,
+        "schedule_end": schedule_end
+    }), 200
+
+@app.route("/api/security/schedule", methods=["POST"])
+@login_required
+def set_schedule():
+    global schedule_enabled, schedule_start, schedule_end
+    data = request.get_json()
+    schedule_enabled = data.get("enabled", False)
+    schedule_start = data.get("start", "22:00")
+    schedule_end = data.get("end", "06:00")
+    return jsonify({
+        "message": "Schedule updated",
+        "enabled": schedule_enabled,
+        "start": schedule_start,
+        "end": schedule_end
+    }), 200
 
 if __name__ == "__main__":
     init_users_file()
