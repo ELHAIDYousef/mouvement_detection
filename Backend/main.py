@@ -11,8 +11,11 @@ from datetime import datetime
 BACKEND_URL = "http://127.0.0.1:5000/api/security/status"
 
 def play_alert():
-    wave_obj = sa.WaveObject.from_wave_file("alert.wav")
-    wave_obj.play()
+    try:
+        wave_obj = sa.WaveObject.from_wave_file("alert.wav")
+        wave_obj.play()
+    except Exception as e:
+        print(f"⚠️ Erreur lecture audio: {e}")
 
 def save_frame(frame, movement_id):
     folder = "captures"
@@ -37,20 +40,35 @@ def log_movement(movement_id, cam_name="Caméra 1", duration_sec=None, surface_p
 
 def is_security_enabled():
     try:
-        res = requests.get(BACKEND_URL)
+        res = requests.get(BACKEND_URL, timeout=3)
         data = res.json()
+
+        # Mode manuel ON
         if data.get("enabled"):
             return True
+
+        # Mode planifié
         if data.get("schedule_enabled"):
-            now = datetime.now().strftime("%H:%M")
-            if data["schedule_start"] <= now or now <= data["schedule_end"]:
-                return True
+            now = datetime.now().time()
+            start = datetime.strptime(data["schedule_start"], "%H:%M").time()
+            end = datetime.strptime(data["schedule_end"], "%H:%M").time()
+
+            if start < end:
+                return start <= now <= end
+            else:  # ex: 22:00 → 06:00 (nuit)
+                return now >= start or now <= end
+
         return False
-    except:
+    except Exception as e:
+        print(f"⚠️ Erreur backend: {e}")
         return False
 
 # Initialisation caméra
 cap = cv2.VideoCapture(0)
+if not cap.isOpened():
+    print("❌ Impossible d'ouvrir la caméra")
+    exit()
+
 ret, frame1 = cap.read()
 ret, frame2 = cap.read()
 

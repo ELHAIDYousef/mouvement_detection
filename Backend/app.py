@@ -7,7 +7,7 @@ import hashlib
 from functools import wraps
 
 app = Flask(__name__)
-app.secret_key = 'votre_clef_secrete_changez_moi'  # Changez cette clé en production
+app.secret_key = 'change_this_secret_key'
 CORS(app, supports_credentials=True)
 
 CSV_FILE = "mouvements.csv"
@@ -36,21 +36,19 @@ def init_users_file():
         }
         with open(USERS_FILE, 'w') as f:
             json.dump(users, f, indent=2)
-        print("🔑 Fichier utilisateur créé avec login: admin, mot de passe: admin123")
+        print("🔑 Fichier utilisateur créé avec login: admin / mdp: admin123")
 
 def load_users():
-    try:
-        with open(USERS_FILE, 'r') as f:
-            return json.load(f)
-    except FileNotFoundError:
+    if not os.path.exists(USERS_FILE):
         return {}
+    with open(USERS_FILE, 'r') as f:
+        return json.load(f)
 
 def save_users(users):
     with open(USERS_FILE, 'w') as f:
         json.dump(users, f, indent=2)
 
 def login_required(f):
-    from functools import wraps
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
@@ -128,9 +126,9 @@ def read_mouvements():
         for row in reader:
             mouvements.append(row)
 
+    # ✅ Plus récent en premier
     mouvements.reverse()
     return mouvements
-
 
 @app.route("/api/mouvements", methods=["GET"])
 @login_required
@@ -160,7 +158,7 @@ def disable_security():
     security_mode = False
     return jsonify({"message": "Security mode disabled"}), 200
 
-# 🚨 Rendue PUBLIQUE pour main.py
+# 🚨 Rendu PUBLIQUE pour main.py
 @app.route("/api/security/status", methods=["GET"])
 def security_status():
     global security_mode, schedule_enabled, schedule_start, schedule_end
